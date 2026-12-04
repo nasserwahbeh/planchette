@@ -1,0 +1,7 @@
+dist
+public/mediapipe
+pnpm-lock.yaml
+test-results
+playwright-report
+*.md
+.kiro
