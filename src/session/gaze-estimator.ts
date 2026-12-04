@@ -4,9 +4,11 @@ import { applyCalibration } from '../core/calibration';
 import type { CalibrationModel } from '../core/calibration';
 import { filter, getValue, initialFilterState } from '../core/filter';
 import type { FilterConfig, FilterState } from '../core/filter';
+import { GAZE_BLOCKS } from '../tracking/eye-reading';
 
-// Board widths per second. Steady on a fixation, quick to follow a real glance.
-const GAZE_FILTER: FilterConfig = { minCutoff: 1.3, beta: 4, dcutoff: 2 };
+// Board widths per second. One frame is right about six times in seven. Half a second of frames
+// is right far more often, so the filter leans on the past until the eyes really move.
+const GAZE_FILTER: FilterConfig = { minCutoff: 0.7, beta: 1.8, dcutoff: 1.2 };
 
 /** Turns eye features into the area being looked at, remembering just enough to stay steady. */
 export class GazeEstimator {
@@ -21,8 +23,8 @@ export class GazeEstimator {
         this.#zone = null;
     }
 
-    estimate(model: CalibrationModel, features: readonly number[], now: number): ZoneId | null {
-        const raw = applyCalibration(model, features);
+    estimate(model: CalibrationModel, features: ArrayLike<number>, now: number): ZoneId | null {
+        const raw = applyCalibration(model, features, GAZE_BLOCKS);
 
         this.#x = this.#x
             ? filter(this.#x, raw.x, now, GAZE_FILTER)

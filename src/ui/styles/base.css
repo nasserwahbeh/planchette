@@ -84,6 +84,15 @@ p {
     transform: scale(0.97);
 }
 
+.button:disabled {
+    color: var(--color-text-quiet);
+    cursor: not-allowed;
+}
+
+.button.primary:disabled {
+    background: var(--color-control);
+}
+
 .button.primary {
     background: var(--color-accent);
     color: var(--color-on-accent);

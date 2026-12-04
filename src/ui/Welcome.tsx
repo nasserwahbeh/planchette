@@ -16,7 +16,7 @@ const CHOICES: readonly Choice[] = [
         mode: 'gaze',
         Icon: Eye,
         title: 'Use my eyes',
-        detail: 'Hold a look to choose. Needs a webcam and half a minute of setup.',
+        detail: 'Hold a look to choose. Needs a webcam and a minute of setup.',
     },
     {
         mode: 'blink',

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Pause, Play, Settings2 } from 'lucide-react';
+import { Eye, EyeClosed, EyeOff, Pause, Play, Settings2 } from 'lucide-react';
 
 import { CAMERA_PROBLEMS } from './camera-messages';
 import type { CameraState } from './use-face-tracker';
@@ -6,6 +6,7 @@ import type { CameraState } from './use-face-tracker';
 interface ControlBarProps {
     readonly camera: CameraState;
     readonly isFaceSeen: boolean | null;
+    readonly areEyesShut: boolean | null;
     readonly isResting: boolean;
     readonly isSilent: boolean;
     readonly onRest: (isResting: boolean) => void;
@@ -13,7 +14,11 @@ interface ControlBarProps {
     readonly onRetryCamera: () => void;
 }
 
-function CameraStatus({ camera, isFaceSeen }: Pick<ControlBarProps, 'camera' | 'isFaceSeen'>) {
+function CameraStatus({
+    camera,
+    isFaceSeen,
+    areEyesShut,
+}: Pick<ControlBarProps, 'camera' | 'isFaceSeen' | 'areEyesShut'>) {
     if (camera.kind === 'off') {
         return null;
     }
@@ -26,13 +31,18 @@ function CameraStatus({ camera, isFaceSeen }: Pick<ControlBarProps, 'camera' | '
         return <span>Starting the camera</span>;
     }
 
-    return isFaceSeen ? (
+    if (!isFaceSeen) {
+        return (
+            <span className="status-warning">
+                <EyeOff /> I have lost your face
+            </span>
+        );
+    }
+
+    return (
         <span className="status-good">
-            <Eye /> I can see you
-        </span>
-    ) : (
-        <span className="status-warning">
-            <EyeOff /> I have lost your face
+            {areEyesShut ? <EyeClosed /> : <Eye />}
+            {areEyesShut ? 'Your eyes are closed' : 'I can see your eyes'}
         </span>
     );
 }
@@ -41,6 +51,7 @@ function CameraStatus({ camera, isFaceSeen }: Pick<ControlBarProps, 'camera' | '
 export function ControlBar({
     camera,
     isFaceSeen,
+    areEyesShut,
     isResting,
     isSilent,
     onRest,
@@ -51,7 +62,7 @@ export function ControlBar({
         <header className="control-bar" data-controls="">
             <h1>Planchette</h1>
             <div className="status" role="status">
-                <CameraStatus camera={camera} isFaceSeen={isFaceSeen} />
+                <CameraStatus camera={camera} isFaceSeen={isFaceSeen} areEyesShut={areEyesShut} />
                 {isSilent ? (
                     <span className="status-warning">
                         This device has no private voice, so words are shown and not spoken.

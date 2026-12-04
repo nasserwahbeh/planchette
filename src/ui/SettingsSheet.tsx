@@ -7,7 +7,7 @@ import { useId, useSyncExternalStore } from 'react';
 
 import { getPrivateVoices, speak, subscribeToVoices } from '../audio/speech';
 import type { InputMode, Settings } from '../settings/settings';
-import { DWELL_RANGE, SCAN_RANGE, SPEECH_RATE_RANGE } from '../settings/settings';
+import { CLOSURE_RANGE, DWELL_RANGE, SCAN_RANGE, SPEECH_RATE_RANGE } from '../settings/settings';
 import type { Range } from '../settings/settings';
 
 const VOICE_SAMPLE = 'I am here';
@@ -28,7 +28,7 @@ interface SettingsSheetProps {
     readonly onOpenChange: (isOpen: boolean) => void;
     readonly onChange: (changes: Partial<Settings>) => void;
     readonly onChooseMode: (mode: InputMode) => void;
-    readonly onRecalibrate: () => void;
+    readonly onTeachAgain: () => void;
     readonly onForgetWords: () => void;
 }
 
@@ -107,7 +107,7 @@ export function SettingsSheet({
     onOpenChange,
     onChange,
     onChooseMode,
-    onRecalibrate,
+    onTeachAgain,
     onForgetWords,
 }: SettingsSheetProps) {
     const voices = useSyncExternalStore(subscribeToVoices, getPrivateVoices);
@@ -144,9 +144,11 @@ export function SettingsSheet({
                                 </button>
                             ))}
                         </div>
-                        {settings.mode === 'gaze' ? (
-                            <button type="button" className="button" onClick={onRecalibrate}>
-                                Teach the board my eyes again
+                        {settings.mode !== 'pointer' ? (
+                            <button type="button" className="button" onClick={onTeachAgain}>
+                                {settings.mode === 'gaze'
+                                    ? 'Teach the board my eyes again'
+                                    : 'Teach the board my blink again'}
                             </button>
                         ) : null}
                     </section>
@@ -172,6 +174,17 @@ export function SettingsSheet({
                                 format={formatSeconds}
                                 onChange={(value) => {
                                     onChange({ scanStep: value });
+                                }}
+                            />
+                        ) : null}
+                        {settings.mode !== 'pointer' ? (
+                            <SettingSlider
+                                label="Keep eyes closed for"
+                                value={settings.closureDuration}
+                                range={CLOSURE_RANGE}
+                                format={formatSeconds}
+                                onChange={(value) => {
+                                    onChange({ closureDuration: value });
                                 }}
                             />
                         ) : null}

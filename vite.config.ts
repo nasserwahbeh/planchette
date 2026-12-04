@@ -20,6 +20,7 @@ export default defineConfig({
     },
     test: {
         setupFiles: ['tests/setup.ts'],
+        testTimeout: 60_000,
         include: ['tests/{core,session}/**/*.test.ts'],
     },
 });

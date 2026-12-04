@@ -1,24 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ZONES } from '../core/board';
-import type { CalibrationTarget } from '../core/calibration';
+import type { CalibrationSample } from '../core/calibration';
 import { CalibrationRun } from '../session/calibration-run';
-import type { CalibrationOutcome } from '../session/calibration-run';
+import type { CalibrationOutcome, CalibrationProgress } from '../session/calibration-run';
 import type { EyeFeed } from '../session/eye-feed';
-import type { SavedCalibration } from '../settings/saved-calibration';
 import { PlanchetteArt } from './art/PlanchetteArt';
-import { getLensSize, getPlanchetteAngle, getPlanchettePoint } from './board-layout';
-import { CameraMirror } from './CameraMirror';
-import { CAMERA_PROBLEMS } from './camera-messages';
+import { getLensSize, getPlanchetteAngle } from './board-layout';
+import { CameraSetup } from './CameraSetup';
 import type { CameraState } from './use-face-tracker';
 
 const CLEAR_SHARE = 0.7;
 const ENOUGH_CLEAR_AREAS = 5;
 
+// Long enough for the screen to change before the sums begin.
+const LEARNING_DELAY_MS = 60;
+
+type Step =
+    | { readonly kind: 'setup' }
+    | { readonly kind: 'following'; readonly known: readonly CalibrationSample[] }
+    | { readonly kind: 'learning'; readonly run: CalibrationRun }
+    | { readonly kind: 'finished'; readonly outcome: CalibrationOutcome | null };
+
 interface CalibrationProps {
     readonly camera: CameraState;
     readonly feed: EyeFeed;
-    readonly onDone: (calibration: SavedCalibration) => void;
+    readonly onDone: (outcome: CalibrationOutcome) => void;
     readonly onUseBlink: () => void;
     readonly onRetryCamera: () => void;
     readonly onLeave: () => void;
@@ -26,86 +33,170 @@ interface CalibrationProps {
 
 interface FollowProps {
     readonly feed: EyeFeed;
-    readonly onFinish: (outcome: CalibrationOutcome) => void;
+    readonly known: readonly CalibrationSample[];
+    readonly onFinish: (run: CalibrationRun) => void;
 }
 
-/** The planchette visits seven places twice while the person follows it with their eyes. */
-function FollowThePlanchette({ feed, onFinish }: FollowProps) {
-    const [target, setTarget] = useState<CalibrationTarget>('middle');
+interface ResultProps {
+    readonly outcome: CalibrationOutcome | null;
+    readonly onDone: (outcome: CalibrationOutcome) => void;
+    readonly onAgain: (known: readonly CalibrationSample[]) => void;
+    readonly onUseBlink: () => void;
+}
+
+function getHint(isFaceSeen: boolean, isPausing: boolean): string {
+    if (!isFaceSeen) {
+        return 'Waiting for your face. Nothing is lost.';
+    }
+
+    return isPausing
+        ? 'Get comfortable. You can move a little.'
+        : 'Follow the light with your eyes.';
+}
+
+/** The planchette visits places all over the board while the person follows its light. */
+function FollowThePlanchette({ feed, known, onFinish }: FollowProps) {
+    const [target, setTarget] = useState<CalibrationProgress['target']>('middle');
+    const [isPausing, setIsPausing] = useState(true);
     const [isFaceSeen, setIsFaceSeen] = useState(true);
-    const [size, setSize] = useState({ width: 0, height: 0 });
     const areaRef = useRef<HTMLDivElement>(null);
+    const planchetteRef = useRef<HTMLDivElement>(null);
     const fuseRef = useRef<SVGCircleElement>(null);
+
+    const angle = getPlanchetteAngle(target === 'middle' ? null : target);
 
     useEffect(() => {
         const area = areaRef.current;
+        const planchette = planchetteRef.current;
 
-        if (!area) {
+        if (!area || !planchette) {
             return;
         }
 
-        const observer = new ResizeObserver(([entry]) => {
-            if (entry) {
-                setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
-            }
-        });
-        observer.observe(area);
+        const run = new CalibrationRun(Math.random, known);
 
-        return () => {
-            observer.disconnect();
+        const draw = ({ point, completed, isCollecting }: CalibrationProgress) => {
+            const { width, height } = area.getBoundingClientRect();
+
+            area.style.setProperty('--lens', `${getLensSize({ width, height })}px`);
+            planchette.dataset['collecting'] = String(isCollecting);
+            planchette.style.translate = `${point.x * width}px ${point.y * height}px`;
+            fuseRef.current?.style.setProperty('stroke-dashoffset', String(1 - completed));
         };
-    }, []);
-
-    useEffect(() => {
-        const run = new CalibrationRun();
+        draw(run.getProgress());
 
         const unsubscribe = feed.subscribe((reading, now) => {
             run.observe(reading, now);
             setIsFaceSeen(reading !== null);
 
-            if (run.isFinished) {
-                unsubscribe();
-                onFinish(run.finish());
-
-                return;
-            }
-
             const progress = run.getProgress();
             setTarget(progress.target);
+            setIsPausing(progress.isPausing);
+            draw(progress);
 
-            if (fuseRef.current) {
-                fuseRef.current.style.strokeDashoffset = String(1 - progress.completed);
+            if (run.isFinished) {
+                unsubscribe();
+                onFinish(run);
             }
         });
 
         return unsubscribe;
-    }, [feed, onFinish]);
-
-    const zone = target === 'middle' ? null : target;
-    const point = getPlanchettePoint(zone, size);
+    }, [feed, known, onFinish]);
 
     return (
-        <div ref={areaRef} className="follow" style={{ '--lens': `${getLensSize(size)}px` }}>
+        <div ref={areaRef} className="follow">
             <div
+                ref={planchetteRef}
                 className="planchette follow-planchette"
                 data-face={isFaceSeen}
-                style={{
-                    transform: `translate3d(${point.x}px, ${point.y}px, 0) rotate(${getPlanchetteAngle(zone)}deg)`,
-                }}
+                style={{ rotate: `${angle}deg` }}
             >
                 <PlanchetteArt fuseRef={fuseRef} />
                 <span className="follow-point" />
             </div>
             <p className="follow-hint" role="status">
-                {isFaceSeen
-                    ? 'Follow the light with your eyes. Keep your head still if you can.'
-                    : 'Waiting for your face. Nothing is lost.'}
+                {getHint(isFaceSeen, isPausing)}
             </p>
         </div>
     );
 }
 
-/** Teaches the board one person's eyes, then says honestly how well it went. */
+/** Says honestly how well it went, on looks the board had not learned from. */
+function CalibrationResult({ outcome, onDone, onAgain, onUseBlink }: ResultProps) {
+    const getShare = (target: (typeof ZONES)[number] | 'middle') =>
+        outcome?.check.perTarget.get(target) ?? 0;
+    const clearAreas = ZONES.filter((zone) => getShare(zone) >= CLEAR_SHARE);
+    const isMiddleClear = getShare('middle') >= CLEAR_SHARE;
+    const isGood = isMiddleClear && clearAreas.length >= ENOUGH_CLEAR_AREAS;
+
+    return (
+        <main className="setup">
+            <h1>{isGood ? 'The board can follow you' : 'The board is not sure yet'}</h1>
+            <p role="status">
+                In the last round it read {clearAreas.length} of 6 areas clearly
+                {isMiddleClear
+                    ? ', and it knows when you are resting in the middle.'
+                    : ', but it cannot always tell when you are resting in the middle.'}
+                {isGood ? '' : ' Another round usually helps. It adds to what it has learned.'}
+            </p>
+            <ol className="check" aria-label="How clearly each area was read">
+                {ZONES.map((zone) => (
+                    <li key={zone} data-clear={clearAreas.includes(zone)}>
+                        {Math.round(getShare(zone) * 100)}%
+                    </li>
+                ))}
+                <li className="check-middle" data-clear={isMiddleClear}>
+                    Middle {Math.round(getShare('middle') * 100)}%
+                </li>
+            </ol>
+            {isGood ? null : (
+                <p className="advice">
+                    Wearing glasses? Tilt the screen until its reflection leaves your eyes.
+                </p>
+            )}
+            <div className="setup-actions">
+                {outcome ? (
+                    <>
+                        <button
+                            type="button"
+                            className={isGood ? 'button primary' : 'button'}
+                            onClick={() => {
+                                onDone(outcome);
+                            }}
+                        >
+                            {isGood ? 'Carry on' : 'Use it anyway'}
+                        </button>
+                        <button
+                            type="button"
+                            className={isGood ? 'button' : 'button primary'}
+                            onClick={() => {
+                                onAgain(outcome.samples);
+                            }}
+                        >
+                            Add a round
+                        </button>
+                    </>
+                ) : null}
+                <button
+                    type="button"
+                    className="button"
+                    onClick={() => {
+                        onAgain([]);
+                    }}
+                >
+                    Start over
+                </button>
+                {isGood ? null : (
+                    <button type="button" className="button" onClick={onUseBlink}>
+                        Use a blink instead
+                    </button>
+                )}
+            </div>
+        </main>
+    );
+}
+
+/** Teaches the board where one person looks. */
 export function Calibration({
     camera,
     feed,
@@ -114,136 +205,73 @@ export function Calibration({
     onRetryCamera,
     onLeave,
 }: CalibrationProps) {
-    const [isFollowing, setIsFollowing] = useState(false);
-    const [outcome, setOutcome] = useState<CalibrationOutcome | null>(null);
+    const [step, setStep] = useState<Step>({ kind: 'setup' });
+    const [learn] = useState(() => (run: CalibrationRun) => {
+        setStep({ kind: 'learning', run });
+    });
 
-    const start = () => {
-        setOutcome(null);
-        setIsFollowing(true);
-    };
+    useEffect(() => {
+        if (step.kind !== 'learning') {
+            return;
+        }
 
-    if (camera.kind === 'failed') {
+        const timer = setTimeout(() => {
+            setStep({ kind: 'finished', outcome: step.run.finish() });
+        }, LEARNING_DELAY_MS);
+
+        return () => {
+            clearTimeout(timer);
+        };
+    }, [step]);
+
+    if (step.kind === 'setup' || camera.kind !== 'running') {
         return (
-            <main className="setup">
-                <h1>The camera did not start</h1>
-                <p role="alert">{CAMERA_PROBLEMS[camera.problem]}</p>
-                <div className="setup-actions">
-                    <button type="button" className="button primary" onClick={onRetryCamera}>
-                        Try again
-                    </button>
-                    <button type="button" className="button" onClick={onLeave}>
-                        Choose another way
-                    </button>
-                </div>
-            </main>
-        );
-    }
-
-    if (camera.kind !== 'running') {
-        return (
-            <main className="setup">
-                <h1>Waking the board</h1>
-                <p role="status">
-                    If the browser asks, allow the camera. The first time takes a few seconds.
+            <CameraSetup
+                title="Teach the board your eyes"
+                camera={camera}
+                feed={feed}
+                onBegin={() => {
+                    setStep({ kind: 'following', known: [] });
+                }}
+                onRetryCamera={onRetryCamera}
+                onLeave={onLeave}
+                leaveLabel="Choose another way"
+            >
+                <p>
+                    Sit as you usually do and follow the light in the planchette. There are three
+                    short rounds, about a minute in all. Glasses are fine. Tilt the screen if it
+                    reflects in them.
                 </p>
-                <div className="mirror mirror-empty" />
-                <div className="setup-actions">
-                    <button type="button" className="button" onClick={onLeave}>
-                        Go back
-                    </button>
-                </div>
-            </main>
+            </CameraSetup>
         );
     }
 
-    if (isFollowing && !outcome) {
+    if (step.kind === 'following') {
         return (
             <main className="follow-screen">
                 <h1 className="visually-hidden">Follow the planchette</h1>
-                <FollowThePlanchette feed={feed} onFinish={setOutcome} />
+                <FollowThePlanchette feed={feed} known={step.known} onFinish={learn} />
             </main>
         );
     }
 
-    if (outcome) {
-        const { calibration, check } = outcome;
-        const clearAreas = ZONES.filter((zone) => (check?.perTarget.get(zone) ?? 0) >= CLEAR_SHARE);
-        const middleShare = check?.perTarget.get('middle') ?? 0;
-        const isMiddleClear = middleShare >= CLEAR_SHARE;
-        const isGood =
-            calibration !== null && isMiddleClear && clearAreas.length >= ENOUGH_CLEAR_AREAS;
-
+    if (step.kind === 'learning') {
         return (
             <main className="setup">
-                <h1>{isGood ? 'The board can follow you' : 'The board is unsure of your eyes'}</h1>
-                <p role="status">
-                    It read {clearAreas.length} of 6 areas clearly on the second visit
-                    {isMiddleClear
-                        ? ', and it knows when you are resting in the middle.'
-                        : ', but it cannot always tell when you are resting in the middle.'}
-                    {isGood
-                        ? ''
-                        : ' More light on the face and a camera at eye height usually help. Blinking needs no setup.'}
-                </p>
-                <ol className="check" aria-label="How clearly each area was read">
-                    {ZONES.map((zone) => {
-                        const share = Math.round((check?.perTarget.get(zone) ?? 0) * 100);
-
-                        return (
-                            <li key={zone} data-clear={clearAreas.includes(zone)}>
-                                {share}%
-                            </li>
-                        );
-                    })}
-                    <li className="check-middle" data-clear={isMiddleClear}>
-                        Middle {Math.round(middleShare * 100)}%
-                    </li>
-                </ol>
-                <div className="setup-actions">
-                    {calibration ? (
-                        <button
-                            type="button"
-                            className={isGood ? 'button primary' : 'button'}
-                            onClick={() => {
-                                onDone(calibration);
-                            }}
-                        >
-                            {isGood ? 'Start talking' : 'Use it anyway'}
-                        </button>
-                    ) : null}
-                    <button
-                        type="button"
-                        className={isGood ? 'button' : 'button primary'}
-                        onClick={start}
-                    >
-                        Do it again
-                    </button>
-                    {isGood ? null : (
-                        <button type="button" className="button" onClick={onUseBlink}>
-                            Use a blink instead
-                        </button>
-                    )}
-                </div>
+                <h1>Learning your eyes</h1>
+                <p role="status">This takes a moment.</p>
             </main>
         );
     }
 
     return (
-        <main className="setup">
-            <h1>Teach the board your eyes</h1>
-            <p>
-                Sit about an arm’s length away, with the face in the middle and light on it. The
-                planchette will visit seven places, twice. Just look at the light in its lens.
-            </p>
-            <CameraMirror stream={camera.stream} />
-            <div className="setup-actions">
-                <button type="button" className="button primary" onClick={start}>
-                    Begin
-                </button>
-                <button type="button" className="button" onClick={onLeave}>
-                    Go back
-                </button>
-            </div>
-        </main>
+        <CalibrationResult
+            outcome={step.outcome}
+            onDone={onDone}
+            onAgain={(known) => {
+                setStep({ kind: 'following', known });
+            }}
+            onUseBlink={onUseBlink}
+        />
     );
 }

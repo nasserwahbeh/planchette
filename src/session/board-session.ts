@@ -1,5 +1,6 @@
 import type { BoardSound } from '../audio/sounds';
 import {
+    DEFAULT_BLINK_CONFIG,
     followOpenLevel,
     getPersonalBlinkConfig,
     initialBlinkState,
@@ -7,6 +8,7 @@ import {
 } from '../core/blink';
 import type { BlinkConfig, BlinkState } from '../core/blink';
 import type { ZoneId } from '../core/board';
+import type { CalibrationModel } from '../core/calibration';
 import { DEFAULT_DWELL_CONFIG, getProgress, initialDwellState, updateDwell } from '../core/dwell';
 import type { DwellConfig, DwellState, Look } from '../core/dwell';
 import { DEFAULT_SCAN_CONFIG, initialScanState, restartScan, updateScan } from '../core/scan';
@@ -22,18 +24,39 @@ import {
 import type { SpellerState } from '../core/speller';
 import { learnWords, predictWords } from '../core/whispers';
 import type { LearnedWords } from '../core/whispers';
-import type { SavedCalibration } from '../settings/saved-calibration';
 import type { Settings } from '../settings/settings';
-import type { EyeReading } from '../tracking/eye-features';
+import { describeReading } from '../tracking/eye-reading';
+import type { EyeReading } from '../tracking/eye-reading';
 import { VOCABULARY } from '../words/vocabulary';
 import { GazeEstimator } from './gaze-estimator';
+import { measureClosure } from './lid-run';
 
 const FACE_TIMEOUT_MS = 500;
+
+// Dim rooms and glasses lose single frames. For this long a look pauses, and does not start again.
+const FACE_GAP_MS = 450;
+
+// A webcam's guess at the gaze jumps for a frame or two, even while the eyes are still.
+const GAZE_FLICKER_MS = 300;
 
 // A hidden tab or a sleeping laptop stops the clock. That gap is not a look.
 const STALL_MS = 500;
 
 const TYPICAL_OPEN_LEVEL = 0.15;
+
+// A taught board scores about 0 for open and 1 for shut.
+const TAUGHT_CLOSE_ABOVE = 0.6;
+const TAUGHT_OPEN_BELOW = 0.4;
+
+// A closure this many times longer than a choice goes back.
+const LONG_CLOSURE_RATIO = 2.5;
+
+// Someone who blinks this often is trying to choose, and needs to know why nothing happens.
+const QUICK_BLINKS = 3;
+const QUICK_BLINK_WINDOW_MS = 4000;
+const LID_BLINK_LEFT = 8;
+const LID_BLINK_RIGHT = 9;
+
 const MIDDLE: Look = { kind: 'middle' };
 const LOST: Look = { kind: 'lost' };
 const CLOSED: Look = { kind: 'closed' };
@@ -54,6 +77,10 @@ export interface BoardSnapshot {
     readonly isResting: boolean;
     /** Null when the camera is not being used. */
     readonly isFaceSeen: boolean | null;
+    /** Null when the camera is not watching the eyelids. */
+    readonly areEyesShut: boolean | null;
+    /** True when someone keeps blinking too quickly to choose. */
+    readonly isBlinkingTooFast: boolean;
     readonly lastSpoken: string | null;
     readonly bellCount: number;
 }
@@ -70,7 +97,9 @@ export class BoardSession {
     readonly #listeners = new Set<() => void>();
     readonly #gaze = new GazeEstimator();
     #settings: Settings;
-    #calibration: SavedCalibration | null = null;
+    #gazeModel: CalibrationModel | null = null;
+    #lidModel: CalibrationModel | null = null;
+    #quickBlinks: readonly number[] = [];
     #learned: LearnedWords;
     #snapshot: BoardSnapshot;
     #dwell: DwellState;
@@ -95,6 +124,8 @@ export class BoardSession {
             whispers: predictWords('', null, VOCABULARY, learned),
             isResting: false,
             isFaceSeen: null,
+            areEyesShut: null,
+            isBlinkingTooFast: false,
             lastSpoken: null,
             bellCount: 0,
         };
@@ -118,13 +149,20 @@ export class BoardSession {
         if (isNewMode) {
             this.#lastFaceTime = null;
             this.#clearTiming(now);
-            this.#update({ isFaceSeen: null });
+            this.#update({ isFaceSeen: null, areEyesShut: null, isBlinkingTooFast: false });
         }
     }
 
-    setCalibration(calibration: SavedCalibration | null): void {
-        this.#calibration = calibration;
+    /** What the board knows about where this person looks. */
+    setGazeModel(model: CalibrationModel | null): void {
+        this.#gazeModel = model;
         this.#gaze.reset();
+    }
+
+    /** What the board knows about this person's closed eyes. */
+    setLidModel(model: CalibrationModel | null): void {
+        this.#lidModel = model;
+        this.#blink = initialBlinkState();
     }
 
     /** While resting, nothing a person looks at or points to is chosen. */
@@ -147,7 +185,11 @@ export class BoardSession {
         }
 
         if (!reading) {
-            this.#loseFace(now);
+            if (this.#lastFaceTime !== null && now - this.#lastFaceTime < FACE_GAP_MS) {
+                this.#look = CLOSED;
+            } else {
+                this.#loseFace(now);
+            }
 
             return;
         }
@@ -163,13 +205,10 @@ export class BoardSession {
             return;
         }
 
-        this.#readClosure(reading, now);
+        const features = describeReading(reading);
 
-        if (this.#blink.closedSince === null) {
-            this.#openLevel = followOpenLevel(this.#openLevel, reading.closedScore, elapsed);
-        }
-
-        this.#look = this.#readLook(reading, now);
+        this.#readClosure(reading, features, elapsed, now);
+        this.#look = this.#readLook(features, now);
     }
 
     /** Moves time forward. Called once per animation frame. */
@@ -210,10 +249,15 @@ export class BoardSession {
         }
 
         if (this.#settings.mode === 'blink') {
-            return {
-                zone: this.#scan.zone,
-                progress: Math.min(this.#scan.elapsed / this.#settings.scanStep, 1),
-            };
+            // With the eyes shut the ring shows the closure instead, so a carer can see it work.
+            const { closedSince } = this.#blink;
+            const progress =
+                closedSince === null
+                    ? this.#scan.elapsed / this.#settings.scanStep
+                    : ((this.#lastFaceTime ?? closedSince) - closedSince) /
+                      this.#settings.closureDuration;
+
+            return { zone: this.#scan.zone, progress: Math.min(progress, 1) };
         }
 
         // After a choice the planchette stays with the eyes, even though nothing is building up.
@@ -263,7 +307,10 @@ export class BoardSession {
     }
 
     get #dwellConfig(): DwellConfig {
-        return { ...DEFAULT_DWELL_CONFIG, dwellDuration: this.#settings.dwellDuration };
+        const { dwellDuration, mode } = this.#settings;
+        const flickerGrace = mode === 'gaze' ? GAZE_FLICKER_MS : DEFAULT_DWELL_CONFIG.flickerGrace;
+
+        return { ...DEFAULT_DWELL_CONFIG, dwellDuration, flickerGrace };
     }
 
     get #scanConfig(): ScanConfig {
@@ -271,8 +318,20 @@ export class BoardSession {
     }
 
     get #blinkConfig(): BlinkConfig {
-        // Calibration saw the eyes look down as well, which the running level may not have yet.
-        return getPersonalBlinkConfig(Math.max(this.#openLevel, this.#calibration?.openLevel ?? 0));
+        const thresholds = this.#lidModel
+            ? {
+                  ...DEFAULT_BLINK_CONFIG,
+                  closeAbove: TAUGHT_CLOSE_ABOVE,
+                  openBelow: TAUGHT_OPEN_BELOW,
+              }
+            : getPersonalBlinkConfig(this.#openLevel);
+        const deliberateFrom = this.#settings.closureDuration;
+
+        return {
+            ...thresholds,
+            deliberateFrom,
+            longFrom: Math.max(thresholds.longFrom, deliberateFrom * LONG_CLOSURE_RATIO),
+        };
     }
 
     #clearTiming(now: number): void {
@@ -293,42 +352,68 @@ export class BoardSession {
         this.#dwell = updateDwell(this.#dwell, LOST, now, this.#dwellConfig).state;
 
         if (this.#snapshot.isFaceSeen !== false) {
-            this.#update({ isFaceSeen: false });
+            this.#update({ isFaceSeen: false, areEyesShut: null });
         }
     }
 
-    #readLook(reading: EyeReading, now: number): Look {
+    #readLook(features: Float32Array, now: number): Look {
         if (this.#blink.closedSince !== null) {
             this.#gaze.reset();
 
             return CLOSED;
         }
 
-        if (this.#settings.mode !== 'gaze' || !this.#calibration) {
+        if (this.#settings.mode !== 'gaze' || !this.#gazeModel) {
             return MIDDLE;
         }
 
-        const zone = this.#gaze.estimate(this.#calibration.model, reading.features, now);
+        const zone = this.#gaze.estimate(this.#gazeModel, features, now);
 
         return zone === null ? MIDDLE : { kind: 'zone', zone };
     }
 
-    #readClosure(reading: EyeReading, now: number): void {
-        const { state, event } = updateBlink(
-            this.#blink,
-            reading.closedScore,
-            now,
-            this.#blinkConfig,
-        );
+    #readClosure({ head }: EyeReading, features: Float32Array, elapsed: number, now: number): void {
+        const lids = ((head[LID_BLINK_LEFT] ?? 0) + (head[LID_BLINK_RIGHT] ?? 0)) / 2;
+        const closure = this.#lidModel ? measureClosure(this.#lidModel, features) : lids;
+        const { state, event } = updateBlink(this.#blink, closure, now, this.#blinkConfig);
+
         this.#blink = state;
         this.#giveClosureCue(now);
+
+        const areEyesShut = state.closedSince !== null;
+
+        if (!areEyesShut) {
+            this.#openLevel = followOpenLevel(this.#openLevel, lids, elapsed);
+        }
+
+        if (areEyesShut !== this.#snapshot.areEyesShut) {
+            this.#update({ areEyesShut });
+        }
+
+        if (event === 'ordinary-blink' && this.#settings.mode === 'blink') {
+            this.#noticeQuickBlink(now);
+        }
 
         if (event === 'long-closure') {
             this.goBack(now);
         }
 
         if (event === 'deliberate-closure') {
+            this.#quickBlinks = [];
+            this.#update({ isBlinkingTooFast: false });
             this.chooseScanned(now);
+        }
+    }
+
+    #noticeQuickBlink(now: number): void {
+        this.#quickBlinks = [...this.#quickBlinks, now].filter(
+            (time) => now - time < QUICK_BLINK_WINDOW_MS,
+        );
+
+        const isBlinkingTooFast = this.#quickBlinks.length >= QUICK_BLINKS;
+
+        if (isBlinkingTooFast !== this.#snapshot.isBlinkingTooFast) {
+            this.#update({ isBlinkingTooFast });
         }
     }
 

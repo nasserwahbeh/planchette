@@ -318,3 +318,14 @@ These replace earlier criteria. They are kept apart so the first plan can still 
 4. THE Board SHALL word camera problems as what happened and what to do next (15.1 to 15.4, 16.6).
 5. THE Board SHALL use only voices that run on the device, because online voices send the message to a server (9, 16).
 6. THE Board SHALL offer a Rest button that stops every selection until someone carries on.
+
+### Requirement 22: Tracking In Real Rooms
+
+Added after the first real person tried the board, with glasses, in a dim room. Gaze and blinking both failed.
+
+1. THE Board SHALL learn gaze from what the eyes look like, not only from where the iris seems to be, so that a reflection on glasses does not hide it. This replaces 13.2.
+2. THE Board SHALL learn in two rounds, test on a third, and let the person add rounds that build on what it knows.
+3. THE Board SHALL learn a person's closed eyes by asking them to close them twice, and SHALL use that in place of fixed thresholds.
+4. WHILE the face is missing for less than 450 ms, THE Board SHALL pause a look, in place of resetting it at once (20.3).
+5. IF a person blinks three times within 4 seconds without choosing in Blink_Mode, THEN THE Board SHALL tell them to keep their eyes closed for longer.
+6. THE Board SHALL say what would help before a lesson begins: distance, position or light.

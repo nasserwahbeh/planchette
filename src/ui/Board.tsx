@@ -3,7 +3,7 @@ import { Flame } from 'lucide-react';
 
 import { getSignInCluster, getZoneBounds, ZONES } from '../core/board';
 import type { Cluster, ZoneId } from '../core/board';
-import type { BoardSession } from '../session/board-session';
+import type { BoardSession, BoardSnapshot } from '../session/board-session';
 import type { InputMode } from '../settings/settings';
 import { PlanchetteArt } from './art/PlanchetteArt';
 import { getLensSize, PLACED_SIGNS } from './board-layout';
@@ -14,7 +14,7 @@ import { useMediaQuery } from './use-media-query';
 
 const HINTS: Readonly<Record<InputMode, string>> = {
     gaze: 'Look at a group of letters',
-    blink: 'Close your eyes to stop the planchette',
+    blink: 'Close your eyes until you hear a knock',
     pointer: 'Rest on a group of letters, or click it',
 };
 
@@ -32,6 +32,14 @@ function getMessageSize(message: string): 'short' | 'medium' | 'long' {
     }
 
     return message.length > MEDIUM_MESSAGE_LENGTH ? 'medium' : 'short';
+}
+
+function getHint(snapshot: BoardSnapshot, mode: InputMode): string {
+    if (snapshot.isResting) {
+        return 'Resting. Nothing will be chosen.';
+    }
+
+    return snapshot.lastSpoken ?? HINTS[mode];
 }
 
 function getZoneName(zone: ZoneId, opened: Cluster | null, whispers: readonly string[]): string {
@@ -123,12 +131,14 @@ export function Board({ session, mode }: BoardProps) {
                         <span className="message-caret" aria-hidden="true" />
                     </p>
                 ) : (
-                    <p className="message-hint">
-                        {snapshot.isResting
-                            ? 'Resting. Nothing will be chosen.'
-                            : (snapshot.lastSpoken ?? HINTS[mode])}
-                    </p>
+                    <p className="message-hint">{getHint(snapshot, mode)}</p>
                 )}
+
+                {snapshot.isBlinkingTooFast ? (
+                    <p className="blink-help" role="status">
+                        I see you blinking. Keep your eyes closed until the knock.
+                    </p>
+                ) : null}
 
                 <ul className="whispers" aria-label="Suggested words">
                     {snapshot.whispers.map((word) => (

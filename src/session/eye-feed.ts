@@ -1,4 +1,4 @@
-import type { EyeReading } from '../tracking/eye-features';
+import type { EyeReading } from '../tracking/eye-reading';
 
 /** Receives every camera frame. Null means no face was found. */
 export type EyeListener = (reading: EyeReading | null, now: number) => void;

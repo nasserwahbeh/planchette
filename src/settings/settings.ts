@@ -17,6 +17,8 @@ export interface Settings {
     readonly dwellDuration: number;
     /** Milliseconds the planchette rests on each area in blink mode. */
     readonly scanStep: number;
+    /** Milliseconds the eyes must stay closed to choose. */
+    readonly closureDuration: number;
     readonly voiceUri: string;
     readonly speechRate: number;
     readonly boardSounds: boolean;
@@ -33,12 +35,14 @@ export interface Range {
 
 export const DWELL_RANGE: Range = { min: 500, max: 2500, step: 100 };
 export const SCAN_RANGE: Range = { min: 800, max: 3000, step: 100 };
+export const CLOSURE_RANGE: Range = { min: 300, max: 1500, step: 100 };
 export const SPEECH_RATE_RANGE: Range = { min: 0.6, max: 1.4, step: 0.1 };
 
 export const DEFAULT_SETTINGS: Settings = {
     mode: 'pointer',
     dwellDuration: 1000,
     scanStep: 1400,
+    closureDuration: 400,
     voiceUri: '',
     speechRate: 0.9,
     boardSounds: true,
@@ -68,6 +72,11 @@ export function loadSettings(): Settings {
             DEFAULT_SETTINGS.dwellDuration,
         ),
         scanStep: readNumber(saved['scanStep'], SCAN_RANGE, DEFAULT_SETTINGS.scanStep),
+        closureDuration: readNumber(
+            saved['closureDuration'],
+            CLOSURE_RANGE,
+            DEFAULT_SETTINGS.closureDuration,
+        ),
         voiceUri:
             typeof saved['voiceUri'] === 'string' ? saved['voiceUri'] : DEFAULT_SETTINGS.voiceUri,
         speechRate: readNumber(saved['speechRate'], SPEECH_RATE_RANGE, DEFAULT_SETTINGS.speechRate),

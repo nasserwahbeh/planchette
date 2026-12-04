@@ -337,6 +337,13 @@
     font-size: calc(var(--lens) * 0.2);
 }
 
+/* Larger than the rest: it is for someone who thinks the board is broken. */
+.blink-help {
+    color: var(--color-flame);
+    font-size: max(1.125rem, calc(var(--lens) * 0.15));
+    font-weight: 600;
+}
+
 .whispers {
     display: flex;
     flex-wrap: wrap;

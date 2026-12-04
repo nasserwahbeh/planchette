@@ -1,7 +1,8 @@
 import type { FaceLandmarker } from '@mediapipe/tasks-vision';
 
-import { readEyes } from './eye-features';
-import type { EyeReading } from './eye-features';
+import { EyeCutter } from './eye-cutter';
+import type { EyeReading } from './eye-reading';
+import { readEyes } from './read-eyes';
 
 /** Why the camera could not be used. Each has its own message in the interface. */
 export type TrackerProblem = 'no-camera' | 'permission-denied' | 'camera-busy' | 'model-failed';
@@ -26,6 +27,8 @@ export interface FaceTracker {
 }
 
 const ASSET_ROOT = new URL('mediapipe/', document.baseURI).href;
+
+const LOWEST_CONFIDENCE = 0.3;
 
 const CAMERA_REQUEST: MediaStreamConstraints = {
     audio: false,
@@ -73,6 +76,10 @@ async function loadLandmarker(): Promise<FaceLandmarker> {
                 baseOptions: { modelAssetPath: `${ASSET_ROOT}face_landmarker.task`, delegate },
                 runningMode: 'VIDEO',
                 numFaces: 1,
+                // A dim room makes the model less sure of a face that is plainly there.
+                minFaceDetectionConfidence: LOWEST_CONFIDENCE,
+                minFacePresenceConfidence: LOWEST_CONFIDENCE,
+                minTrackingConfidence: LOWEST_CONFIDENCE,
                 outputFaceBlendshapes: true,
                 outputFacialTransformationMatrixes: true,
             },
@@ -85,7 +92,12 @@ async function loadLandmarker(): Promise<FaceLandmarker> {
     }
 }
 
-function observe(landmarker: FaceLandmarker, video: HTMLVideoElement, now: number) {
+function observe(
+    landmarker: FaceLandmarker,
+    cutter: EyeCutter,
+    video: HTMLVideoElement,
+    now: number,
+) {
     const result = landmarker.detectForVideo(video, now);
     const landmarks = result.faceLandmarks[0];
     const blendshapes = result.faceBlendshapes[0];
@@ -95,7 +107,7 @@ function observe(landmarker: FaceLandmarker, video: HTMLVideoElement, now: numbe
         return null;
     }
 
-    return readEyes({
+    const face = {
         landmarks,
         blendshapes: new Map(
             blendshapes.categories.map((category) => [category.categoryName, category.score]),
@@ -103,7 +115,9 @@ function observe(landmarker: FaceLandmarker, video: HTMLVideoElement, now: numbe
         headMatrix: headMatrix.data,
         frameWidth: video.videoWidth,
         frameHeight: video.videoHeight,
-    });
+    };
+
+    return readEyes(face, (square) => cutter.cut(video, square));
 }
 
 /**
@@ -128,6 +142,7 @@ export async function startFaceTracker(
 
     try {
         const [landmarker] = await Promise.all([loadLandmarker(), video.play()]);
+        const cutter = new EyeCutter();
         let frameRequest = 0;
         let lastFrameTime = -1;
 
@@ -139,7 +154,7 @@ export async function startFaceTracker(
             }
 
             lastFrameTime = video.currentTime;
-            onReading(observe(landmarker, video, now), now);
+            onReading(observe(landmarker, cutter, video, now), now);
         };
 
         frameRequest = requestAnimationFrame(readFrame);

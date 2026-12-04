@@ -20,6 +20,14 @@ export class BoardPage {
     async open(choice: RegExp): Promise<void> {
         await this.page.goto('/');
         await this.page.getByRole('button', { name: choice }).click();
+
+        const skip = this.page.getByRole('button', { name: 'Skip this' });
+        await expect(skip.or(this.page.locator('.board'))).toBeVisible();
+
+        if (await skip.isVisible()) {
+            await skip.click();
+        }
+
         await expect(this.page.locator('.board')).toBeVisible();
     }
 

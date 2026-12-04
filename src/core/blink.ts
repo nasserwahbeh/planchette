@@ -1,8 +1,7 @@
-const HYSTERESIS = 0.15;
-const CLOSE_MARGIN = 0.28;
-const LOWEST_CLOSE = 0.42;
-const HIGHEST_CLOSE = 0.78;
-const OPEN_LEVEL_SECONDS = 3;
+const CLOSE_MARGIN = 0.22;
+const HYSTERESIS = 0.1;
+const HIGHEST_OPEN_LEVEL = 0.35;
+const OPEN_LEVEL_MS = 8000;
 
 /** Times are in milliseconds, scores from 0 (wide open) to 1 (shut). */
 export interface BlinkConfig {
@@ -75,16 +74,19 @@ export function updateBlink(
     };
 }
 
-/** Thresholds for someone whose open eyes score this much. Drooping lids need a higher one. */
+/**
+ * Thresholds for someone who has not taught the board their closed eyes, from how shut their open
+ * eyes look. The level is capped, so a bad guess can never put a closure out of reach.
+ */
 export function getPersonalBlinkConfig(openLevel: number): BlinkConfig {
-    const closeAbove = Math.min(Math.max(openLevel + CLOSE_MARGIN, LOWEST_CLOSE), HIGHEST_CLOSE);
+    const closeAbove = Math.min(openLevel, HIGHEST_OPEN_LEVEL) + CLOSE_MARGIN;
 
     return { ...DEFAULT_BLINK_CONFIG, closeAbove, openBelow: closeAbove - HYSTERESIS };
 }
 
 /** Slowly follows the score of a person's open eyes. Call it only while they are open. */
 export function followOpenLevel(openLevel: number, closedScore: number, elapsed: number): number {
-    const share = 1 - Math.exp(-elapsed / 1000 / OPEN_LEVEL_SECONDS);
+    const share = 1 - Math.exp(-elapsed / OPEN_LEVEL_MS);
 
     return openLevel + (closedScore - openLevel) * share;
 }

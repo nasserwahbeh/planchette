@@ -28,8 +28,8 @@ test('the camera and the face model run without one request to anyone else', asy
 
     // The fake camera has no face in it. Reaching this screen means the model loaded.
     await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible({ timeout: 45_000 });
-    await page.getByRole('button', { name: 'Begin' }).click();
-    await expect(page.getByText('Waiting for your face')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('I cannot see a face yet.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Begin' })).toBeDisabled();
 
     expect(strangers).toEqual([]);
     expect(errors).toEqual([]);

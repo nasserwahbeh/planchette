@@ -24,7 +24,7 @@ Planchette is that board without the helper. It borrows the look of a séance bo
 
 **Four ways to choose.** Hold a look. Close your eyes. Use a mouse, touch or head mouse. Or press keys `1` to `6`, with `Esc` to go back. In blink mode the space bar works as a single switch.
 
-**It checks itself.** The planchette visits seven places twice. The second visit tests what the first one taught, and the board tells you plainly if it is unsure of your eyes.
+**It learns you.** The planchette visits the board in three short rounds, about a minute in all. Two teach it what your eyes look like, the third tests it on looks it has not seen, and the board tells you plainly if it is unsure. It also learns your closed eyes, by asking you to close them twice. It does not depend on finding the iris, so glasses and dim rooms do less harm.
 
 **It stays in the room.** The face model runs in the browser. There is no server and no account, and the page is not allowed to contact any other site. After one visit it also works without internet, and eye or blink mode does too once the camera has been used online.
 
@@ -54,6 +54,7 @@ pnpm dev
 | `pnpm check` | Types, lint, formatting, the purity rule, unit and property tests |
 | `pnpm test:deep` | Every property 5,000 times |
 | `pnpm e2e` | The production build in a real browser, with WCAG 2.2 AA scans (run `pnpm exec playwright install chromium` once) |
+| `pnpm exec tsx scripts/benchmark-gaze.ts` | The gaze code on footage of real people, see [docs/gaze.md](docs/gaze.md) |
 | `pnpm build` | The static site, in `dist` |
 | `pnpm exec tsx scripts/measure-looks.ts` | How many looks everyday messages take |
 
@@ -85,8 +86,8 @@ src/offline    Service worker
 ## What it is not
 
 - **Not a medical device.** Keep the usual call button within reach.
-- **Not yet tested with the people it is for.** The gaze pipeline has been tested with simulated readings, and with the real face model watching a doctored portrait. That shows the pieces work together. It does not show how well it works for someone with ALS. That needs them, and a speech therapist.
-- **Only as good as the light.** Glasses, dim rooms and a low camera make gaze harder to read. Blink mode asks much less of the camera.
+- **Not yet tested with the people it is for.** The gaze code has been measured on webcam footage of 15 people at their own laptops ([docs/gaze.md](docs/gaze.md)). None of them has ALS. That needs the people themselves, and a speech therapist.
+- **Not perfect.** On a single unseen frame it names the right one of seven places about 85% of the time in ordinary light, 76% in a simulated dim room, and 61% with harsh simulated glare. Moving to a new position makes it worse, and another round helps.
 - **English only**, and tested in Chromium browsers only.
 
 ## Licence

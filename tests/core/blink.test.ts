@@ -226,14 +226,14 @@ describe('blink', () => {
 
 describe('personal blink thresholds', () => {
     // Validates: Requirement 20.9
-    it('never call open eyes closed, and always let closed eyes open again', () => {
+    it('are always within reach of a real closure, whatever was seen before', () => {
         fc.assert(
-            fc.property(fc.double({ min: 0, max: 0.6, noNaN: true }), (openLevel) => {
+            fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (openLevel) => {
                 const config = getPersonalBlinkConfig(openLevel);
 
-                expect(config.closeAbove).toBeGreaterThan(openLevel);
-                expect(config.openBelow).toBeGreaterThan(openLevel);
+                expect(config.closeAbove).toBeLessThan(0.6);
                 expect(config.closeAbove).toBeGreaterThan(config.openBelow);
+                expect(config.openBelow).toBeGreaterThan(Math.min(openLevel, 0.35));
             }),
         );
     });
