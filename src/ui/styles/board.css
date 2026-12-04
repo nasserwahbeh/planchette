@@ -14,17 +14,21 @@
 }
 
 .control-bar h1 {
+    margin-inline-end: auto;
     font-size: var(--text-large);
     letter-spacing: 0;
 }
 
 .status {
     display: flex;
-    flex: 1;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-4);
     padding-inline: var(--space-4);
     font-size: var(--text-small);
+}
+
+.status:empty {
+    display: none;
 }
 
 .status span {
@@ -50,6 +54,7 @@
     --lens: 12rem;
 
     position: relative;
+    container-type: size;
     isolation: isolate;
     overflow: hidden;
     background: radial-gradient(
@@ -245,12 +250,9 @@
 }
 
 .sign-whisper {
-    font-size: 0.4em;
+    /* As large as fits across a third of the board. */
+    font-size: min(0.42em, 40cqi / var(--letters));
     text-transform: uppercase;
-}
-
-.sign-whisper[data-long='true'] {
-    font-size: 0.29em;
 }
 
 .sign-tool .sign-flame {

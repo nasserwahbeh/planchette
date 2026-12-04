@@ -52,6 +52,7 @@ export function App() {
     );
     const [screen, setScreen] = useState<Screen>('welcome');
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+    const [wasResting, setWasResting] = useState(false);
     const [cameraAttempt, setCameraAttempt] = useState(0);
     const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
 
@@ -130,7 +131,11 @@ export function App() {
     };
 
     const openSettings = (isOpen: boolean) => {
-        session.setResting(isOpen, performance.now());
+        if (isOpen) {
+            setWasResting(snapshot.isResting);
+        }
+
+        session.setResting(isOpen || wasResting, performance.now());
         setIsSettingsOpen(isOpen);
     };
 

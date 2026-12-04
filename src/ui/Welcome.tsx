@@ -45,7 +45,7 @@ export function Welcome({ onChoose }: WelcomeProps) {
             <div className="welcome-words">
                 <h1>Planchette</h1>
                 <p className="welcome-line">
-                    This board was made to speak for the dead. Now it speaks for the living.
+                    People once asked this board to speak for spirits. Now it speaks for you.
                 </p>
                 <p>
                     For people who cannot speak or type. Look at a group of letters, look again, and

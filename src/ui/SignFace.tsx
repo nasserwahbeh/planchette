@@ -55,7 +55,7 @@ export function SignFace({ sign, whispers }: SignFaceProps) {
             ) : (
                 <span className="sign-tool">
                     <Flame className="sign-flame" />
-                    <span className="sign-whisper" data-long={word.length > 8}>
+                    <span className="sign-whisper" style={{ '--letters': word.length }}>
                         {word}
                     </span>
                 </span>

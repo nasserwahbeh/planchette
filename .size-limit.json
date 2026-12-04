@@ -1,0 +1,1 @@
+[{ "name": "First load", "path": "dist/assets/index-*.js", "limit": "200 kB", "gzip": true }]

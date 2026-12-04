@@ -1,7 +1,7 @@
 import { ALL_CLUSTERS, getSignInCluster, getZoneCenter, ZONES } from '../core/board';
 import type { Cluster, SignType, ZoneId } from '../core/board';
 
-const LENS_HEIGHT_SHARE = 0.215;
+const LENS_HEIGHT_SHARE = 0.21;
 const LENS_WIDTH_SHARE = 0.25;
 
 // Where signs sit inside the lens, as a share of its width.
@@ -12,12 +12,12 @@ const CLUSTER_ROW_GAP = 0.34;
 export const CLUSTER_SCALE = 0.4;
 
 const DEGREES_TOWARD_MIDDLE: Readonly<Record<ZoneId, number>> = {
-    0: -68,
-    1: -68,
-    2: 68,
-    3: 248,
-    4: 112,
-    5: 112,
+    0: -82,
+    1: -82,
+    2: 82,
+    3: 262,
+    4: 98,
+    5: 98,
 };
 
 /** The board's size on screen, in CSS pixels. */
