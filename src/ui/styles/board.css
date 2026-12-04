@@ -1,0 +1,376 @@
+.talking {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    block-size: 100dvh;
+    overflow: hidden;
+}
+
+.control-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+}
+
+.control-bar h1 {
+    font-size: var(--text-large);
+    letter-spacing: 0;
+}
+
+.status {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    padding-inline: var(--space-4);
+    font-size: var(--text-small);
+}
+
+.status span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.status svg {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+}
+
+.status-good {
+    color: var(--color-good);
+}
+
+.status-warning {
+    color: var(--color-warning);
+}
+
+.board {
+    --lens: 12rem;
+
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: radial-gradient(
+        120% 120% at 50% 50%,
+        var(--color-board) 40%,
+        var(--color-board-edge) 100%
+    );
+    user-select: none;
+    touch-action: manipulation;
+}
+
+.board::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: var(--layer-glow);
+    background: url('./grain.svg') 0 0 / 1200px 600px;
+    opacity: var(--grain-opacity);
+    pointer-events: none;
+}
+
+.glow {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    z-index: var(--layer-glow);
+    inline-size: calc(var(--lens) * 2.8);
+    block-size: calc(var(--lens) * 2.8);
+    margin: calc(var(--lens) * -1.4);
+    border-radius: 50%;
+    background: radial-gradient(
+        closest-side,
+        var(--color-glow) 0%,
+        var(--color-glow) 24%,
+        var(--color-glow-edge) 58%,
+        transparent 100%
+    );
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+
+/* The lens hole is 172 of the drawing's 320 units, centred 160 units from its top and left. */
+.planchette {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    z-index: var(--layer-planchette);
+    inline-size: 0;
+    block-size: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+
+.planchette .planchette-art {
+    position: absolute;
+    inline-size: calc(var(--lens) * 320 / 172);
+    block-size: calc(var(--lens) * 360 / 172);
+    inset-block-start: calc(var(--lens) * -160 / 172);
+    inset-inline-start: calc(var(--lens) * -160 / 172);
+}
+
+.bone-light {
+    stop-color: #f0dcb8;
+}
+
+.bone-middle {
+    stop-color: #dcbd8c;
+}
+
+.bone-dark {
+    stop-color: #b58a56;
+}
+
+.brass-light {
+    stop-color: var(--brass-300);
+}
+
+.brass-middle {
+    stop-color: var(--brass-500);
+}
+
+.brass-dark {
+    stop-color: var(--brass-800);
+}
+
+.bone-edge {
+    fill: none;
+    stroke: rgb(92 52 20 / 55%);
+    stroke-width: 12;
+}
+
+.bone-cracks {
+    fill: none;
+    stroke: rgb(98 56 24 / 55%);
+    stroke-width: 0.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.glass-clear {
+    stop-color: rgb(50 14 4);
+    stop-opacity: 0;
+}
+
+.glass-edge {
+    stop-color: rgb(50 14 4);
+    stop-opacity: 0.6;
+}
+
+.fuse-groove,
+.fuse,
+.brass-rim,
+.lens-edge {
+    fill: none;
+}
+
+.fuse-groove {
+    stroke: rgb(72 36 14 / 62%);
+    stroke-width: 8;
+}
+
+.fuse {
+    stroke: var(--flame-500);
+    stroke-width: 9;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+}
+
+.brass-rim {
+    stroke-width: 9;
+}
+
+.lens-edge {
+    stroke: rgb(30 12 4 / 65%);
+    stroke-width: 2;
+}
+
+.sign {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    z-index: var(--layer-signs);
+    color: var(--color-sign);
+    font-family: var(--font-board);
+    font-weight: var(--weight-board);
+    font-size: calc(var(--lens) * 0.72);
+    line-height: 1;
+    pointer-events: none;
+    transition: color 150ms ease-out;
+    will-change: transform, opacity;
+}
+
+.sign[data-lit='true'] {
+    color: var(--color-sign-lit);
+}
+
+.sign-letter,
+.sign-word {
+    display: block;
+    text-transform: uppercase;
+}
+
+.sign-word {
+    font-size: 0.62em;
+}
+
+.sign-tool {
+    display: grid;
+    justify-items: center;
+    gap: 0.08em;
+}
+
+.sign-tool svg {
+    inline-size: 0.6em;
+    block-size: 0.6em;
+    stroke-width: 1.5;
+}
+
+.sign-tool .bell-art {
+    inline-size: 0.5em;
+    block-size: 0.8em;
+}
+
+.bell-bands {
+    fill: none;
+    stroke: var(--brass-800);
+    stroke-width: 2;
+}
+
+.sign-label {
+    font-size: 0.26em;
+}
+
+.sign-whisper {
+    font-size: 0.4em;
+    text-transform: uppercase;
+}
+
+.sign-whisper[data-long='true'] {
+    font-size: 0.29em;
+}
+
+.sign-tool .sign-flame {
+    inline-size: 0.22em;
+    block-size: 0.22em;
+    color: var(--color-flame);
+}
+
+.sign-empty {
+    opacity: 0.35;
+}
+
+.sign[data-open='false'] .sign-word {
+    font-size: 0.43em;
+}
+
+.sign[data-open='false'] .sign-tool svg {
+    inline-size: 0.72em;
+    block-size: 0.72em;
+}
+
+/* Inside a cluster there is no room for words: a label becomes its picture. */
+.sign[data-open='false'] .sign-label,
+.sign[data-open='false'] .sign-whisper {
+    display: none;
+}
+
+.sign[data-open='false'] .sign-tool .sign-flame {
+    inline-size: 0.6em;
+    block-size: 0.6em;
+}
+
+.message {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline: 6%;
+    z-index: var(--layer-signs);
+    display: grid;
+    justify-items: center;
+    gap: calc(var(--lens) * 0.06);
+    text-align: center;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.message-text,
+.message-hint {
+    font-family: var(--font-board);
+    font-weight: var(--weight-board);
+    line-height: 1.1;
+}
+
+.message-text {
+    max-inline-size: 100%;
+    color: var(--color-sign-lit);
+    font-size: calc(var(--lens) * 0.36);
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
+    white-space: pre-wrap;
+}
+
+.message-text[data-size='medium'] {
+    font-size: calc(var(--lens) * 0.25);
+}
+
+.message-text[data-size='long'] {
+    font-size: calc(var(--lens) * 0.17);
+}
+
+.message-caret {
+    display: inline-block;
+    inline-size: 0.06em;
+    block-size: 0.8em;
+    margin-inline-start: 0.08em;
+    background: var(--color-flame);
+    vertical-align: -0.06em;
+}
+
+.message-hint {
+    color: var(--color-text-quiet);
+    font-size: calc(var(--lens) * 0.2);
+}
+
+.whispers {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1) var(--space-6);
+    color: var(--color-text-quiet);
+    font-family: var(--font-board);
+    font-weight: var(--weight-board);
+    font-size: max(1rem, calc(var(--lens) * 0.12));
+    text-transform: uppercase;
+}
+
+.whispers li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.whispers svg {
+    inline-size: 0.8em;
+    block-size: 0.8em;
+    color: var(--color-flame);
+}
+
+.zone {
+    position: absolute;
+    z-index: var(--layer-zones);
+    border: 0;
+    border-radius: var(--radius-sheet);
+    background: transparent;
+}
+
+.zone:focus-visible {
+    outline-offset: -6px;
+}
+
+.board[data-resting='true'] :is(.sign, .whispers) {
+    color: var(--color-text-quiet);
+}

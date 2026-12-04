@@ -6,3 +6,4 @@ public/mediapipe/wasm
 .env*
 *.log
 /video/work
+.claude

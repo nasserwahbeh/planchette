@@ -1,0 +1,8 @@
+@layer tokens, base, components, preferences;
+
+@import './tokens.css' layer(tokens);
+@import './base.css' layer(base);
+@import './board.css' layer(components);
+@import './screens.css' layer(components);
+@import './settings.css' layer(components);
+@import './preferences.css' layer(preferences);

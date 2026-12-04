@@ -5,5 +5,5 @@ export default defineConfig({
     base: './',
     plugins: [react()],
     build: { target: 'es2022' },
-    test: { include: ['tests/core/**/*.test.ts'] },
+    test: { include: ['tests/{core,session}/**/*.test.ts'] },
 });

@@ -1,0 +1,108 @@
+:root {
+    /* primitive: the board's own materials */
+    --lacquer-950: #16080a;
+    --lacquer-900: #1d0b0e;
+    --lacquer-800: #2c1014;
+    --lacquer-700: #43191d;
+    --lacquer-600: #6b2c2c;
+    --bone-50: #fff6e4;
+    --bone-200: #ead9bd;
+    --bone-300: #d3bb95;
+    --bone-400: #b89b73;
+    --bone-600: #7a5d3c;
+    --brass-300: #e7c173;
+    --brass-500: #a9772f;
+    --brass-800: #4c3010;
+    --flame-300: #ffc46b;
+    --flame-500: #f2a541;
+    --flame-800: #8a4a00;
+    --verdigris-300: #9cd0bd;
+    --verdigris-800: #1d5c4a;
+    --mist-50: #f7faf9;
+    --mist-100: #e6edeb;
+    --mist-300: #c0cdca;
+    --ink-700: #4d3a3c;
+    --ink-900: #241315;
+
+    /* semantic */
+    --color-room: var(--lacquer-950);
+    --color-board: var(--lacquer-800);
+    --color-board-edge: var(--lacquer-900);
+    --color-surface: var(--lacquer-900);
+    --color-control: var(--lacquer-700);
+    --color-control-hover: var(--lacquer-600);
+    --color-line: var(--bone-600);
+    --color-sign: var(--bone-200);
+    --color-sign-lit: var(--bone-50);
+    --color-text: var(--bone-200);
+    --color-text-quiet: var(--bone-300);
+    --color-accent: var(--flame-500);
+    --color-on-accent: var(--lacquer-950);
+    --color-flame: var(--flame-300);
+    --color-good: var(--verdigris-300);
+    --color-warning: var(--flame-300);
+    --color-focus: var(--flame-300);
+    --color-glow: rgb(242 150 60 / 46%);
+    --color-glow-edge: rgb(190 84 30 / 16%);
+    --color-scrim: rgb(12 4 5 / 62%);
+    --grain-opacity: 0.16;
+
+    --font-board: 'IM Fell English SC', 'Iowan Old Style', Georgia, serif;
+    --font-interface: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --weight-board: 400;
+
+    --text-small: 0.875rem;
+    --text-body: 1.0625rem;
+    --text-large: 1.375rem;
+    --text-title: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
+    --text-display: clamp(3.25rem, 1.5rem + 7vw, 7rem);
+
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --space-12: 3rem;
+    --space-16: 4rem;
+
+    --radius-control: 0.625rem;
+    --radius-sheet: 1.25rem;
+
+    --layer-glow: 0;
+    --layer-planchette: 1;
+    --layer-signs: 2;
+    --layer-zones: 3;
+    --layer-scrim: 100;
+    --layer-sheet: 101;
+}
+
+:root[data-appearance='daylight'] {
+    --color-room: var(--mist-300);
+    --color-board: var(--mist-100);
+    --color-board-edge: var(--mist-100);
+    --color-surface: var(--mist-50);
+    --color-control: var(--mist-100);
+    --color-control-hover: var(--mist-300);
+    --color-line: var(--ink-700);
+    --color-sign: var(--ink-900);
+    --color-sign-lit: var(--ink-900);
+    --color-text: var(--ink-900);
+    --color-text-quiet: var(--ink-700);
+    --color-accent: var(--flame-800);
+    --color-on-accent: var(--bone-50);
+    --color-flame: var(--flame-800);
+    --color-good: var(--verdigris-800);
+    --color-warning: var(--flame-800);
+    --color-focus: var(--flame-800);
+    --color-glow: rgb(255 196 107 / 60%);
+    --color-glow-edge: rgb(255 196 107 / 18%);
+    --color-scrim: rgb(36 19 21 / 45%);
+    --grain-opacity: 0;
+}
+
+:root[data-lettering='plain'] {
+    --font-board: var(--font-interface);
+    --weight-board: 600;
+}
