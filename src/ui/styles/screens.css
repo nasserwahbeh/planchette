@@ -217,11 +217,13 @@
 }
 
 .follow-hint {
+    /* Beside the middle: the one place the planchette never goes. */
     position: absolute;
-    inset-block-start: 64%;
-    inset-inline: 10%;
+    inset-block-start: 50%;
+    inset-inline-start: 4%;
+    inline-size: min(24%, 18rem);
     color: var(--color-text-quiet);
-    text-align: center;
+    transform: translateY(-50%);
 }
 
 @media (max-width: 54rem) {
