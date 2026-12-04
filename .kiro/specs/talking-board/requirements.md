@@ -307,3 +307,14 @@ These criteria take precedence over earlier ones where they differ.
 10. WHEN the clock stops for more than 500 ms, as in a hidden tab, THE Board SHALL NOT count the gap as a look.
 11. WHEN calibration is checked, THE Board SHALL test the middle as well as the six zones, on looks it did not learn from, by the same rule the live board uses.
 12. IF one part of the interface fails, THEN THE Board and its bell SHALL keep working.
+
+### Requirement 21: What Changed While Building
+
+These replace earlier criteria. They are kept apart so the first plan can still be read.
+
+1. THE Board SHALL show the privacy and not-a-medical-device notice on the welcome screen at every visit, in place of a one-time dialog (19.1 to 19.5). A notice that is dismissed once by one carer is never seen by the next.
+2. THE Board SHALL accept keys 1 to 6 and Escape in every mode, in place of a separate keyboard mode (17.4, 17.5, 18.4).
+3. WHILE the face is lost, THE Board SHALL stop all camera selections at once, in place of after 5 seconds (15.5).
+4. THE Board SHALL word camera problems as what happened and what to do next (15.1 to 15.4, 16.6).
+5. THE Board SHALL use only voices that run on the device, because online voices send the message to a server (9, 16).
+6. THE Board SHALL offer a Rest button that stops every selection until someone carries on.

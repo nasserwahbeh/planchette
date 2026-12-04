@@ -51,11 +51,9 @@ test('nothing but settings, words and numbers is kept', async ({ page }) => {
     await board.press('23');
     await board.press('66');
 
-    const saved = await page.evaluate(
-        () => new Map(Object.entries(localStorage).map(([key, value]) => [key, String(value)])),
-    );
-    expect([...saved.keys()].sort()).toEqual(['planchette.settings', 'planchette.words']);
-    expect(saved.get('planchette.words')).toBe('{"HI":1}');
+    const saved = await page.evaluate(() => Object.entries(localStorage));
+    expect(saved.map(([key]) => key).sort()).toEqual(['planchette.settings', 'planchette.words']);
+    expect(saved).toContainEqual(['planchette.words', '{"HI":1}']);
 
     await page.getByRole('button', { name: 'Settings' }).click();
     await page.getByRole('button', { name: 'Forget my words' }).click();
