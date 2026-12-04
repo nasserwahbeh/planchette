@@ -1,5 +1,5 @@
-import type { Point } from '../core/board';
-import type { CalibrationAnchor, CalibrationModel } from '../core/calibration';
+import { CALIBRATION_TARGETS } from '../core/calibration';
+import type { CalibrationModel, TargetScore } from '../core/calibration';
 import { FEATURE_VERSION } from '../tracking/eye-features';
 import { isNumberList, isRecord, loadSaved, save } from './storage';
 
@@ -8,16 +8,17 @@ const STORAGE_KEY = 'planchette.calibration';
 /** What the board learned about one person's eyes. Numbers only, never a picture. */
 export interface SavedCalibration {
     readonly model: CalibrationModel;
-    /** Above this score the eyes count as shut. Looking down half closes the lids, so it is personal. */
-    readonly closeAbove: number;
+    /** How shut this person's open eyes look, at the most. Looking down half closes the lids. */
+    readonly openLevel: number;
 }
 
-function isPoint(value: unknown): value is Point {
-    return isRecord(value) && Number.isFinite(value['x']) && Number.isFinite(value['y']);
-}
-
-function isAnchor(value: unknown): value is CalibrationAnchor {
-    return isRecord(value) && isPoint(value['from']) && isPoint(value['to']);
+function isTargetScore(value: unknown, width: number): value is TargetScore {
+    return (
+        isRecord(value) &&
+        CALIBRATION_TARGETS.some((target) => target === value['target']) &&
+        isNumberList(value['weights']) &&
+        value['weights'].length === width + 1
+    );
 }
 
 /** The last calibration on this device, or null if it is missing or from an older version. */
@@ -28,29 +29,20 @@ export function loadCalibration(): SavedCalibration | null {
         return null;
     }
 
-    const { means, scales, weightsX, weightsY, anchors } = saved['model'];
-    const closeAbove = saved['closeAbove'];
+    const { means, scales, scores } = saved['model'];
+    const openLevel = saved['openLevel'];
 
-    if (
-        !isNumberList(means) ||
-        !isNumberList(scales) ||
-        !isNumberList(weightsX) ||
-        !isNumberList(weightsY) ||
-        !Array.isArray(anchors) ||
-        !anchors.every(isAnchor) ||
-        typeof closeAbove !== 'number'
-    ) {
+    if (!isNumberList(means) || !isNumberList(scales) || scales.length !== means.length) {
         return null;
     }
 
-    const isConsistent =
-        scales.length === means.length &&
-        weightsX.length === means.length + 1 &&
-        weightsY.length === means.length + 1;
+    const isScore = (value: unknown): value is TargetScore => isTargetScore(value, means.length);
 
-    return isConsistent
-        ? { model: { means, scales, weightsX, weightsY, anchors }, closeAbove }
-        : null;
+    if (!Array.isArray(scores) || !scores.every(isScore) || typeof openLevel !== 'number') {
+        return null;
+    }
+
+    return scores.length === 0 ? null : { model: { means, scales, scores }, openLevel };
 }
 
 export function saveCalibration(calibration: SavedCalibration): void {

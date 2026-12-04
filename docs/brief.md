@@ -72,5 +72,5 @@ In gaze mode, closing the eyes for a long moment goes back one step.
 - `scan.ts`: blink mode. Which zone the planchette is over at a given time, and what an eye closure selects.
 - `blink.ts`: turns a timed stream of eye-closed scores into ordinary blinks, deliberate closures and long closures.
 - `filter.ts`: One Euro filter for steadying gaze.
-- `calibration.ts`: standardised ridge regression from eye features to board coordinates, plus a held-out check per zone.
+- `calibration.ts`: a classifier from eye features to the seven places a person can look, plus a held-out check per zone.
 - `whispers.ts`: word prediction from a built-in ranked word list, starter word pairs and the person's own words.

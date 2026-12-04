@@ -1,167 +1,124 @@
-import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
 import {
-    fitCalibration,
     applyCalibration,
-    getTargetPoint,
+    CALIBRATION_TARGETS,
     checkCalibration,
-    type CalibrationSample,
-    type CalibrationTarget,
+    fitCalibration,
+    getTargetPoint,
 } from '../../src/core/calibration';
+import type { CalibrationSample, CalibrationTarget } from '../../src/core/calibration';
+
+const SAMPLES_PER_VISIT = 15;
+
+/** Someone's eyes: how far each feature moves across and down the board, and how much it shakes. */
+const person = fc.record({
+    across: fc.double({ min: 0.3, max: 1, noNaN: true }),
+    down: fc.double({ min: 0.25, max: 1, noNaN: true }),
+    /** Vertical signal that changes with horizontal gaze, as real eyelids do. */
+    skew: fc.double({ min: -0.3, max: 0.3, noNaN: true }),
+    shakes: fc.array(fc.double({ min: -1, max: 1, noNaN: true }), {
+        minLength: 4 * SAMPLES_PER_VISIT * CALIBRATION_TARGETS.length,
+        maxLength: 4 * SAMPLES_PER_VISIT * CALIBRATION_TARGETS.length,
+    }),
+});
+
+type Person = typeof person extends fc.Arbitrary<infer Value> ? Value : never;
+
+function visitEveryTarget(eyes: Person, noise: number): readonly CalibrationSample[] {
+    return CALIBRATION_TARGETS.flatMap((target, targetIndex) => {
+        const point = getTargetPoint(target);
+        const across = point.x - 0.5;
+        const down = point.y - 0.5;
+
+        return Array.from({ length: SAMPLES_PER_VISIT }, (_, sample) => {
+            const start = 4 * (targetIndex * SAMPLES_PER_VISIT + sample);
+            const shake = (index: number) => (eyes.shakes[start + index] ?? 0) * noise;
+
+            return {
+                target,
+                features: [
+                    eyes.across * across + shake(0),
+                    eyes.down * down * (1 + eyes.skew * across) + shake(1),
+                    0.5 * eyes.down * down - 0.2 * across + shake(2),
+                    // A head that only trembles says nothing about the gaze.
+                    0.01 * shake(3),
+                ],
+            };
+        });
+    });
+}
 
 describe('calibration', () => {
-    describe('Calibration Determinism', () => {
-        // Feature: talking-board, Property 19
-        // Validates: Requirement 13.2
-        it('produces identical models for same samples', () => {
-            fc.assert(
-                fc.property(
-                    fc.array(
-                        fc.record({
-                            features: fc.array(fc.double({ min: -1, max: 1 }), {
-                                minLength: 4,
-                                maxLength: 4,
-                            }),
-                            target: fc.oneof(
-                                fc.integer({ min: 0, max: 5 }),
-                                fc.constant('middle' as const),
-                            ) as fc.Arbitrary<CalibrationTarget>,
-                        }),
-                        { minLength: 20, maxLength: 50 },
-                    ),
-                    (samples) => {
-                        const model1 = fitCalibration(samples);
-                        const model2 = fitCalibration(samples);
+    // Feature: talking-board, Property 24
+    // Validates: Requirement 13.2
+    it('tells every target apart for anyone whose eyes move enough', () => {
+        fc.assert(
+            fc.property(person, (eyes) => {
+                const samples = visitEveryTarget(eyes, 0.02);
+                const model = fitCalibration(samples.filter((_, index) => index % 2 === 0));
+                const heldOut = samples.filter((_, index) => index % 2 === 1);
 
-                        if (model1 === null || model2 === null) {
-                            expect(model1).toBe(model2);
-                            return;
-                        }
-
-                        expect(model1.means).toEqual(model2.means);
-                        expect(model1.scales).toEqual(model2.scales);
-                        expect(model1.weightsX).toEqual(model2.weightsX);
-                        expect(model1.weightsY).toEqual(model2.weightsY);
-                    },
-                ),
-            );
-        });
+                expect(model && checkCalibration(model, heldOut).accuracy).toBeGreaterThan(0.95);
+            }),
+        );
     });
 
-    describe('Calibration Recovers A Linear Gaze', () => {
-        // Feature: talking-board, Property 24
-        // Validates: Requirement 13.2
-        it('recovers linear mapping with small noise', () => {
-            const targets: CalibrationTarget[] = [0, 1, 2, 3, 4, 5, 'middle'];
-            const samples: CalibrationSample[] = [];
+    // Feature: talking-board, Property 19
+    // Validates: Requirement 13.2
+    it('learns the same thing from the same looks', () => {
+        fc.assert(
+            fc.property(person, (eyes) => {
+                const samples = visitEveryTarget(eyes, 0.1);
 
-            for (const target of targets) {
-                const point = getTargetPoint(target);
-                for (let i = 0; i < 10; i++) {
-                    const noise = (Math.random() - 0.5) * 0.02;
-                    samples.push({
-                        features: [
-                            point.x + noise,
-                            point.y + noise,
-                            point.x * 0.5 + noise,
-                            point.y * 0.5 + noise,
-                        ],
-                        target,
-                    });
-                }
-            }
-
-            const trainSamples = samples.filter((_, i) => i % 2 === 0);
-            const testSamples = samples.filter((_, i) => i % 2 === 1);
-
-            const model = fitCalibration(trainSamples);
-            expect(model).not.toBe(null);
-
-            if (model) {
-                const check = checkCalibration(model, testSamples);
-                expect(check.accuracy).toBeGreaterThan(0.6);
-            }
-        });
+                expect(fitCalibration(samples)).toEqual(fitCalibration(samples));
+            }),
+        );
     });
 
-    describe('basic calibration', () => {
-        it('returns null for empty samples', () => {
-            const model = fitCalibration([]);
-            expect(model).toBe(null);
+    it('always points somewhere on the board, whatever the eyes do', () => {
+        fc.assert(
+            fc.property(
+                person,
+                fc.array(fc.double({ min: -50, max: 50, noNaN: true }), {
+                    minLength: 4,
+                    maxLength: 4,
+                }),
+                (eyes, features) => {
+                    const model = fitCalibration(visitEveryTarget(eyes, 0.1));
+                    const point = model && applyCalibration(model, features);
+
+                    expect(point?.x).toBeGreaterThanOrEqual(0);
+                    expect(point?.x).toBeLessThanOrEqual(1);
+                    expect(point?.y).toBeGreaterThanOrEqual(0);
+                    expect(point?.y).toBeLessThanOrEqual(1);
+                },
+            ),
+        );
+    });
+
+    it('refuses to learn from nothing, one place, or uneven features', () => {
+        const at = (target: CalibrationTarget, features: readonly number[]) => ({
+            target,
+            features,
         });
 
-        it('fits model from samples', () => {
-            const samples: CalibrationSample[] = [
-                { features: [0.1, 0.1], target: 0 },
-                { features: [0.5, 0.1], target: 1 },
-                { features: [0.9, 0.1], target: 2 },
-                { features: [0.1, 0.9], target: 3 },
-                { features: [0.5, 0.9], target: 4 },
-                { features: [0.9, 0.9], target: 5 },
-                { features: [0.5, 0.5], target: 'middle' },
-            ];
+        expect(fitCalibration([])).toBeNull();
+        expect(fitCalibration([at(0, [])])).toBeNull();
+        expect(fitCalibration([at(0, [1, 2]), at(0, [1, 3])])).toBeNull();
+        expect(fitCalibration([at(0, [1, 2]), at(1, [1])])).toBeNull();
+    });
 
-            const model = fitCalibration(samples);
-            expect(model).not.toBe(null);
+    it('reports each target separately, including the middle', () => {
+        const samples = [
+            { target: 0 as const, features: [0] },
+            { target: 'middle' as const, features: [1] },
+        ];
+        const model = fitCalibration(samples);
+        const check = model && checkCalibration(model, samples.slice(0, 1));
 
-            if (model) {
-                expect(model.means.length).toBe(2);
-                expect(model.scales.length).toBe(2);
-                expect(model.weightsX.length).toBe(3);
-                expect(model.weightsY.length).toBe(3);
-            }
-        });
-
-        it('applies calibration to features', () => {
-            const samples: CalibrationSample[] = [];
-            const targets: CalibrationTarget[] = [0, 1, 2, 3, 4, 5, 'middle'];
-
-            for (const target of targets) {
-                const point = getTargetPoint(target);
-                samples.push({
-                    features: [point.x, point.y],
-                    target,
-                });
-            }
-
-            const model = fitCalibration(samples);
-            expect(model).not.toBe(null);
-
-            if (model) {
-                const point = applyCalibration(model, [0.5, 0.5]);
-                expect(point.x).toBeCloseTo(0.5, 1);
-                expect(point.y).toBeCloseTo(0.5, 1);
-            }
-        });
-
-        it('checks calibration accuracy', () => {
-            const samples: CalibrationSample[] = [];
-            const targets: CalibrationTarget[] = [0, 1, 2, 3, 4, 5, 'middle'];
-
-            for (const target of targets) {
-                const point = getTargetPoint(target);
-                for (let i = 0; i < 5; i++) {
-                    samples.push({
-                        features: [
-                            point.x + (Math.random() - 0.5) * 0.05,
-                            point.y + (Math.random() - 0.5) * 0.05,
-                        ],
-                        target,
-                    });
-                }
-            }
-
-            const trainSamples = samples.filter((_, i) => i % 2 === 0);
-            const testSamples = samples.filter((_, i) => i % 2 === 1);
-
-            const model = fitCalibration(trainSamples);
-            expect(model).not.toBe(null);
-
-            if (model) {
-                const check = checkCalibration(model, testSamples);
-                expect(check.accuracy).toBeGreaterThan(0);
-                expect(check.perTarget.size).toBe(7);
-            }
-        });
+        expect(check?.perTarget.get(0)).toBe(1);
+        expect(check?.perTarget.get('middle')).toBe(0);
     });
 });

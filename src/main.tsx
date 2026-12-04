@@ -5,6 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './ui/App';
+import { BoardStopped, Recovery } from './ui/Recovery';
 
 const root = document.getElementById('root');
 
@@ -14,6 +15,8 @@ if (!root) {
 
 createRoot(root).render(
     <StrictMode>
-        <App />
+        <Recovery fallback={<BoardStopped />}>
+            <App />
+        </Recovery>
     </StrictMode>,
 );

@@ -13,6 +13,7 @@ import type { InputMode, Settings } from '../settings/settings';
 import { Board } from './Board';
 import { Calibration } from './Calibration';
 import { ControlBar } from './ControlBar';
+import { Recovery } from './Recovery';
 import { SettingsSheet } from './SettingsSheet';
 import { useFaceTracker } from './use-face-tracker';
 import { Welcome } from './Welcome';
@@ -176,20 +177,22 @@ export function App() {
                 onRetryCamera={retryCamera}
             />
             <Board session={session} mode={settings.mode} />
-            <SettingsSheet
-                isOpen={isSettingsOpen}
-                settings={settings}
-                onOpenChange={openSettings}
-                onChange={changeSettings}
-                onChooseMode={(mode) => {
-                    setIsSettingsOpen(false);
-                    chooseMode(mode);
-                }}
-                onRecalibrate={recalibrate}
-                onForgetWords={() => {
-                    session.forgetWords();
-                }}
-            />
+            <Recovery fallback={null}>
+                <SettingsSheet
+                    isOpen={isSettingsOpen}
+                    settings={settings}
+                    onOpenChange={openSettings}
+                    onChange={changeSettings}
+                    onChooseMode={(mode) => {
+                        setIsSettingsOpen(false);
+                        chooseMode(mode);
+                    }}
+                    onRecalibrate={recalibrate}
+                    onForgetWords={() => {
+                        session.forgetWords();
+                    }}
+                />
+            </Recovery>
         </main>
     );
 }

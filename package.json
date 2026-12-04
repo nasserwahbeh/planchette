@@ -49,6 +49,8 @@
         "e2e": "playwright test",
         "size": "size-limit",
         "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm guard:core",
-        "guard:core": "tsx scripts/check-core-purity.ts && vitest run --passWithNoTests"
+        "guard:core": "tsx scripts/check-core-purity.ts && vitest run --passWithNoTests",
+        "test:deep": "tsx scripts/test-deep.ts",
+        "postinstall": "tsx scripts/copy-mediapipe.ts"
     }
 }

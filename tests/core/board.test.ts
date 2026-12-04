@@ -17,8 +17,8 @@ describe('board', () => {
         it('never selects when looking in the middle', () => {
             fc.assert(
                 fc.property(
-                    fc.double({ min: 0, max: 1 }),
-                    fc.double({ min: 0.36, max: 0.64 }),
+                    fc.double({ min: 0, max: 1, noNaN: true }),
+                    fc.double({ min: 0.36, max: 0.64, noNaN: true }),
                     (x, y) => {
                         const point: Point = { x, y };
                         const zone = getZoneAt(point);

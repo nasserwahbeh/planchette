@@ -5,16 +5,30 @@ export interface VoiceChoice {
     readonly rate: number;
 }
 
+let privateVoices: readonly SpeechSynthesisVoice[] = [];
+
 /** Whether this browser can speak at all. */
 export function canSpeak(): boolean {
     return 'speechSynthesis' in window;
 }
 
-/** Voices on this device. Online voices are left out: they would send the message to a server. */
+/**
+ * Voices on this device. Online voices are left out: they would send the message to a server.
+ * Returns the same list until the voices change, so React can compare it.
+ */
 export function getPrivateVoices(): readonly SpeechSynthesisVoice[] {
-    return canSpeak()
+    const found = canSpeak()
         ? window.speechSynthesis.getVoices().filter((voice) => voice.localService)
         : [];
+    const isSame =
+        found.length === privateVoices.length &&
+        found.every((voice, index) => voice.voiceURI === privateVoices[index]?.voiceURI);
+
+    if (!isSame) {
+        privateVoices = found;
+    }
+
+    return privateVoices;
 }
 
 /** Calls back when the list of voices is ready or changes. Returns the unsubscribe function. */

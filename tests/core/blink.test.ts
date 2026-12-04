@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
 import {
+    followOpenLevel,
+    getPersonalBlinkConfig,
     initialBlinkState,
     updateBlink,
     DEFAULT_BLINK_CONFIG,
@@ -219,5 +221,25 @@ describe('blink', () => {
             expect(result.state.closedSince).toBe(null);
             expect(result.event).toBe('ordinary-blink');
         });
+    });
+});
+
+describe('personal blink thresholds', () => {
+    // Validates: Requirement 20.9
+    it('never call open eyes closed, and always let closed eyes open again', () => {
+        fc.assert(
+            fc.property(fc.double({ min: 0, max: 0.6, noNaN: true }), (openLevel) => {
+                const config = getPersonalBlinkConfig(openLevel);
+
+                expect(config.closeAbove).toBeGreaterThan(openLevel);
+                expect(config.openBelow).toBeGreaterThan(openLevel);
+                expect(config.closeAbove).toBeGreaterThan(config.openBelow);
+            }),
+        );
+    });
+
+    it('follow the open eyes slowly', () => {
+        expect(followOpenLevel(0.1, 0.5, 33)).toBeLessThan(0.11);
+        expect(followOpenLevel(0.1, 0.5, 60_000)).toBeCloseTo(0.5, 2);
     });
 });

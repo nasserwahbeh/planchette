@@ -13,9 +13,6 @@ const COLLECT_MS = 1200;
 const MIN_READINGS_PER_STEP = 12;
 
 const SHUT_SCORE = 0.8;
-const CLOSE_MARGIN = 0.12;
-const CLOSE_ABOVE_MIN = 0.5;
-const CLOSE_ABOVE_MAX = 0.78;
 const OPEN_PERCENTILE = 0.95;
 
 /** What a finished calibration found. Null calibration means the eyes could not be told apart. */
@@ -36,11 +33,10 @@ interface StepSample extends CalibrationSample {
     readonly step: number;
 }
 
-function findCloseAbove(openScores: readonly number[]): number {
+function findOpenLevel(openScores: readonly number[]): number {
     const sorted = [...openScores].sort((a, b) => a - b);
-    const highestOpen = sorted[Math.floor(sorted.length * OPEN_PERCENTILE)] ?? CLOSE_ABOVE_MIN;
 
-    return Math.min(Math.max(highestOpen + CLOSE_MARGIN, CLOSE_ABOVE_MIN), CLOSE_ABOVE_MAX);
+    return sorted[Math.floor(sorted.length * OPEN_PERCENTILE)] ?? 0;
 }
 
 /** Collects a person's looks at seven known places. Waits whenever the face is lost. */
@@ -107,7 +103,7 @@ export class CalibrationRun {
         }
 
         return {
-            calibration: { model, closeAbove: findCloseAbove(this.#openScores) },
+            calibration: { model, openLevel: findOpenLevel(this.#openScores) },
             check: checkCalibration(
                 trial,
                 this.#samples.filter((sample) => !isFirstVisit(sample)),

@@ -297,11 +297,16 @@ export interface CalibrationSample {
   readonly target: CalibrationTarget;
 }
 
+/** Linear discriminant analysis: one score per target. */
+export interface TargetScore {
+  readonly target: CalibrationTarget;
+  readonly weights: readonly number[]; // first entry is the intercept
+}
+
 export interface CalibrationModel {
   readonly means: readonly number[];
   readonly scales: readonly number[];
-  readonly weightsX: readonly number[]; // first entry is the intercept
-  readonly weightsY: readonly number[];
+  readonly scores: readonly TargetScore[];
 }
 
 export interface CalibrationCheck {
@@ -312,8 +317,11 @@ export interface CalibrationCheck {
 
 /** The point a person looks at for each target: the zone centre, or the board centre. */
 export function getTargetPoint(target: CalibrationTarget): Point;
-/** Standardised ridge regression. Null when there are too few samples or the maths is singular. */
-export function fitCalibration(samples: readonly CalibrationSample[], ridge?: number): CalibrationModel | null;
+// Changed after measuring real MediaPipe output. The first design was ridge regression. It squeezed the
+// vertical range, so resting in the middle was read as looking up, and it trusted features that only
+// looked informative because they happened to hold still.
+/** Null when there are too few targets or the maths is singular. */
+export function fitCalibration(samples: readonly CalibrationSample[], shrinkage?: number): CalibrationModel | null;
 export function applyCalibration(model: CalibrationModel, features: readonly number[]): Point;
 export function checkCalibration(model: CalibrationModel, heldOut: readonly CalibrationSample[]): CalibrationCheck;
 ```

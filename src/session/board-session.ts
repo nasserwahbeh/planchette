@@ -1,5 +1,10 @@
 import type { BoardSound } from '../audio/sounds';
-import { DEFAULT_BLINK_CONFIG, initialBlinkState, updateBlink } from '../core/blink';
+import {
+    followOpenLevel,
+    getPersonalBlinkConfig,
+    initialBlinkState,
+    updateBlink,
+} from '../core/blink';
 import type { BlinkConfig, BlinkState } from '../core/blink';
 import type { ZoneId } from '../core/board';
 import { DEFAULT_DWELL_CONFIG, getProgress, initialDwellState, updateDwell } from '../core/dwell';
@@ -28,6 +33,7 @@ const FACE_TIMEOUT_MS = 500;
 // A hidden tab or a sleeping laptop stops the clock. That gap is not a look.
 const STALL_MS = 500;
 
+const TYPICAL_OPEN_LEVEL = 0.15;
 const MIDDLE: Look = { kind: 'middle' };
 const LOST: Look = { kind: 'lost' };
 const CLOSED: Look = { kind: 'closed' };
@@ -73,6 +79,7 @@ export class BoardSession {
     #look: Look = MIDDLE;
     #lastFaceTime: number | null = null;
     #closureCues = 0;
+    #openLevel = TYPICAL_OPEN_LEVEL;
     #lastTick: number;
 
     constructor(output: BoardOutput, settings: Settings, learned: LearnedWords, now: number) {
@@ -145,6 +152,7 @@ export class BoardSession {
             return;
         }
 
+        const elapsed = now - (this.#lastFaceTime ?? now);
         this.#lastFaceTime = now;
 
         if (this.#snapshot.isFaceSeen !== true) {
@@ -156,6 +164,11 @@ export class BoardSession {
         }
 
         this.#readClosure(reading, now);
+
+        if (this.#blink.closedSince === null) {
+            this.#openLevel = followOpenLevel(this.#openLevel, reading.closedScore, elapsed);
+        }
+
         this.#look = this.#readLook(reading, now);
     }
 
@@ -258,9 +271,8 @@ export class BoardSession {
     }
 
     get #blinkConfig(): BlinkConfig {
-        return this.#calibration
-            ? { ...DEFAULT_BLINK_CONFIG, closeAbove: this.#calibration.closeAbove }
-            : DEFAULT_BLINK_CONFIG;
+        // Calibration saw the eyes look down as well, which the running level may not have yet.
+        return getPersonalBlinkConfig(Math.max(this.#openLevel, this.#calibration?.openLevel ?? 0));
     }
 
     #clearTiming(now: number): void {

@@ -303,3 +303,7 @@ These criteria take precedence over earlier ones where they differ.
 6. WHEN a Long_Closure occurs in either camera mode, THE Board SHALL go back one step and SHALL NOT select.
 7. WHEN an estimated gaze point falls up to 0.35 outside the Board, THE Board SHALL treat it as the nearest Zone, and beyond that as looking away.
 8. WHILE a Zone is being looked at, THE Board SHALL require the gaze to cross its edge by 0.04 before leaving it.
+9. THE Board SHALL learn how closed a person's open eyes look, and SHALL set the blink thresholds above it, so that drooping lids are never read as a closure.
+10. WHEN the clock stops for more than 500 ms, as in a hidden tab, THE Board SHALL NOT count the gap as a look.
+11. WHEN calibration is checked, THE Board SHALL test the middle as well as the six zones, on looks it did not learn from, by the same rule the live board uses.
+12. IF one part of the interface fails, THEN THE Board and its bell SHALL keep working.

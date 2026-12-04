@@ -42,7 +42,7 @@ describe('dwell', () => {
             fc.assert(
                 fc.property(
                     fc.integer({ min: 0, max: 5 }) as fc.Arbitrary<ZoneId>,
-                    fc.double({ min: 0.1, max: 0.99 }),
+                    fc.double({ min: 0.1, max: 0.99, noNaN: true }),
                     fc.integer({ min: 1000, max: 10000 }),
                     (zone, progressFraction, now) => {
                         const heldFor = progressFraction * DEFAULT_DWELL_CONFIG.dwellDuration;
@@ -108,7 +108,7 @@ describe('dwell', () => {
             fc.assert(
                 fc.property(
                     fc.integer({ min: 0, max: 5 }) as fc.Arbitrary<ZoneId>,
-                    fc.double({ min: 0.2, max: 0.8 }),
+                    fc.double({ min: 0.2, max: 0.8, noNaN: true }),
                     fc.integer({ min: 10, max: 149 }),
                     fc.integer({ min: 1000, max: 10000 }),
                     (zone, progressFraction, awayDuration, now) => {
@@ -225,7 +225,7 @@ describe('dwell', () => {
             fc.assert(
                 fc.property(
                     fc.integer({ min: 0, max: 5 }) as fc.Arbitrary<ZoneId>,
-                    fc.double({ min: 0.1, max: 0.9 }),
+                    fc.double({ min: 0.1, max: 0.9, noNaN: true }),
                     fc.integer({ min: 100, max: 5000 }),
                     fc.integer({ min: 1000, max: 10000 }),
                     (zone, progressFraction, closureDuration, now) => {
