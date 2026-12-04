@@ -5,17 +5,23 @@
             "name": "Core stays pure and tested",
             "description": "After any save in src/core, fail on clocks, timers, randomness, DOM or React, then run the property tests.",
             "trigger": "PostFileSave",
-            "matcher": "src[\\/]core[\\/].*\.ts$",
+            "matcher": "src.core.[a-z-]+[.]ts$",
             "timeout": 120,
-            "action": { "type": "command", "command": "pnpm guard:core" }
+            "action": {
+                "type": "command",
+                "command": "pnpm guard:core"
+            }
         },
         {
             "name": "Format on save",
             "description": "Keep generated TypeScript in house style without spending a model turn on it.",
             "trigger": "PostFileSave",
-            "matcher": "(src|tests|scripts)[\\/].*\.tsx?$",
+            "matcher": "(src|tests|scripts).*[.]tsx?$",
             "timeout": 60,
-            "action": { "type": "command", "command": "pnpm exec prettier --log-level warn --write src tests scripts" }
+            "action": {
+                "type": "command",
+                "command": "pnpm exec prettier --log-level warn --write src tests scripts"
+            }
         }
     ]
 }

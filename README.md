@@ -67,7 +67,7 @@ Planchette was built in December 2026 with the **Kiro CLI**, with **Claude Code*
 | --- | --- | --- |
 | Specs | [`.kiro/specs`](.kiro/specs) | Turned [one page of rules](docs/brief.md) into requirements, a design with 24 correctness properties, and tasks. A second, smaller spec covers working offline. |
 | Steering | [`.kiro/steering`](.kiro/steering) | Product rules, the "core has no clock" rule, house style and how to write property tests. Two load always, two only for matching files. |
-| Hooks | [`.kiro/hooks`](.kiro/hooks) | On every save in `src/core`: fail on clocks, randomness or DOM, then run the property tests. Formatting is a hook too, so it costs no model time. |
+| Hooks | [`.kiro/hooks`](.kiro/hooks) | On every save in `src/core`: fail on clocks, randomness or DOM, then run the property tests. Formatting is a hook too, so it costs no model time. A typo kept this file from loading for most of the build, so the same checks were run by hand. `pnpm check` now fails if a hooks file is broken. |
 | Custom agent | [`.kiro/agents/care-reviewer.md`](.kiro/agents/care-reviewer.md) | Reviews the app as someone who can only move their eyes, and as their tired carer. |
 
 Kiro generated the steering, specs, review agent, first hooks, the eight core modules with their property tests, the settings sheet and offline support. Claude Code wrote the brief, the camera, session and board code and the end-to-end tests, and reviewed and reworked what Kiro made. [`review-core.md`](.kiro/specs/talking-board/review-core.md) is one of those reviews, kept as it was handed back to Kiro.
